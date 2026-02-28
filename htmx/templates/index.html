@@ -1,0 +1,111 @@
+<!-- <!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>IoT Real-time Dashboard</title>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://unpkg.com/htmx.org/dist/ext/sse.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="flex justify-between items-center mb-10 border-b border-slate-800 pb-6">
+            <div>
+                <h1 class="text-2xl font-black tracking-tight text-white">SYSTEM MONITOR</h1>
+                <p class="text-slate-500 text-sm">Real-time performance of 10 connected units</p>
+            </div>
+            <div class="flex items-center gap-2 bg-slate-800 px-4 py-2 rounded-full border border-slate-700">
+                <span class="h-2 w-2 bg-emerald-500 rounded-full animate-ping"></span>
+                <span class="text-xs font-bold text-emerald-500">LIVE SERVER</span>
+            </div>
+        </header>
+
+        <div hx-ext="sse" sse-connect="/sensor-stream">
+            <div sse-swap="sensor-update" 
+                 class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                <p class="col-span-full text-center text-slate-600 animate-pulse">กำลังเชื่อมต่อข้อมูล...</p>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html> -->
+
+
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>IoT 20 Charts Monitor</title>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://unpkg.com/htmx.org/dist/ext/sse.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 p-4 text-white">
+
+    <h1 class="text-xl font-bold mb-4 text-blue-400">Real-time Multi-Machine (20 Units)</h1>
+
+    <div hx-ext="sse" sse-connect="/chart-stream">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+            {% for i in range %}
+            <div class="bg-slate-800 p-3 rounded-lg border border-slate-700 shadow-lg">
+                <p class="text-[10px] text-slate-400 font-bold uppercase mb-1">Unit #{{ i + 1 }}</p>
+                <canvas id="chart{{ i }}" height="120"></canvas>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div sse-swap="new-data" class="hidden"></div>
+    </div>
+
+    <script>
+        const charts = [];
+        const MAX_POINTS = 15; // เก็บข้อมูลย้อนหลัง 15 จุด (กันกระตุก)
+
+        // 1. สร้างกราฟ 20 อันรอไว้
+        for (let i = 0; i < 20; i++) {
+            const ctx = document.getElementById(`chart${i}`).getContext('2d');
+            charts[i] = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array(MAX_POINTS).fill(''),
+                    datasets: [{
+                        data: Array(MAX_POINTS).fill(null),
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 2,
+                        pointRadius: 0, // ซ่อนจุดเพื่อให้ดูกราฟลีนๆ
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { min: 0, max: 100, ticks: { display: false }, grid: { color: '#334155' } },
+                        x: { grid: { display: false } }
+                    },
+                    animation: false // สำคัญมาก: ปิดเพื่อให้รองรับ 20 กราฟพร้อมกันได้ลื่นๆ
+                }
+            });
+        }
+
+        // 2. รับข้อมูล SSE แล้วกระจายเข้าแต่ละกราฟ
+        document.body.addEventListener('htmx:sseMessage', function(e) {
+            if (e.detail.type === 'new-data') {
+                const values = JSON.parse(e.detail.data);
+                
+                charts.forEach((chart, index) => {
+                    chart.data.datasets[0].data.push(values[index]);
+                    chart.data.datasets[0].data.shift();
+                    chart.update('none'); // อัปเดตแบบไม่ต้องคำนวณ animation
+                });
+            }
+        });
+    </script>
+</body>
+</html>

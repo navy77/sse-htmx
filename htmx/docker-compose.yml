@@ -1,0 +1,12 @@
+version: '3'
+services:
+  sse-fastapi:
+    image: mic/htmx:2.0.0
+    container_name: sse-htmx
+    environment:
+      - TZ=Asia/Bangkok
+    privileged: true
+    ports:
+    - 8002:8002
+    restart: always
+    # mem_limit: 2g
